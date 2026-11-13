@@ -4092,6 +4092,92 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
         });
     }
 })();
+// =========================================================================
+// 🛡️ TẦNG 7 (T7): MODULE BAO CHÓT ĐỘC LẬP - TỰ ĐỘNG RESET BIẾN SAU KHI CHẠY
+// =========================================================================
+(function() {
+    function boSachDauTang7(str) {
+        if (!str) return "";
+        return String(str)
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[đĐ]/g, "d")
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    const hamHienThiGoc = window.hienThiDanhSachSidebar;
+    let dangChayTang7 = false;
+    window.chuoiMicGocChoTang7 = "";
+
+    // 1. Reset biến ngay khi người dùng gõ tay bằng bàn phím hoặc bấm nút X xóa chữ
+    const oNhap = document.getElementById('searchInput');
+    if (oNhap) {
+        oNhap.addEventListener('input', function() {
+            window.chuoiMicGocChoTang7 = "";
+        });
+    }
+    const nutX = document.getElementById('actionCircle');
+    if (nutX) {
+        nutX.addEventListener('click', function() {
+            window.chuoiMicGocChoTang7 = "";
+        });
+    }
+
+    // 2. Bắt tín hiệu chuỗi Mic gốc mới nhất
+    const hamLocGoc = window.hamLocTuDauTienMic;
+    if (typeof hamLocGoc === "function") {
+        window.hamLocTuDauTienMic = function(danhSachGoc, chuoiGocMic) {
+            window.chuoiMicGocChoTang7 = chuoiGocMic || "";
+            return hamLocGoc.apply(this, arguments);
+        };
+    }
+
+    // 3. Đứng ở cửa ra cuối cùng sau khi T1-T6 đã chạy xong
+    if (typeof hamHienThiGoc === "function") {
+        window.hienThiDanhSachSidebar = function(danhSach) {
+            hamHienThiGoc.apply(this, arguments);
+
+            if (dangChayTang7) {
+                dangChayTang7 = false;
+                return;
+            }
+
+            // Lấy chuỗi Mic hiện tại và LẬP TỨC XÓA SẠCH BIẾN ĐỆM để không dính sang lần tìm sau
+            let chuoiMic = window.chuoiMicGocChoTang7;
+            window.chuoiMicGocChoTang7 = ""; 
+
+            if (!chuoiMic || !Array.isArray(danhSach) || danhSach.length <= 1) return;
+
+            let cauMicKhongDau = boSachDauTang7(chuoiMic);
+            if (cauMicKhongDau.length < 4 || /^\d+$/.test(cauMicKhongDau.replace(/\s+/g, ""))) return;
+
+            let coBaiKhopTua = danhSach.some(bai => {
+                if (!bai || !bai.tuaBai) return false;
+                let tuaKhongDau = boSachDauTang7(bai.tuaBai);
+                return tuaKhongDau !== "zzz" && (cauMicKhongDau.includes(tuaKhongDau) || tuaKhongDau.includes(cauMicKhongDau));
+            });
+
+            if (!coBaiKhopTua) {
+                setTimeout(() => {
+                    let ketQuaTang7 = danhSach.filter(bai => {
+                        if (!bai) return false;
+                        if (boSachDauTang7(bai.tuaBai) === "zzz") return true;
+                        let noiDungKhongDau = boSachDauTang7(bai.loiBaiHat || "");
+                        return noiDungKhongDau.includes(cauMicKhongDau);
+                    });
+
+                    if (ketQuaTang7.length > 0 && ketQuaTang7.length < danhSach.length) {
+                        dangChayTang7 = true;
+                        window.hienThiDanhSachSidebar(ketQuaTang7);
+                    }
+                }, 60);
+            }
+        };
+    }
+})();
 
 
 </script>
