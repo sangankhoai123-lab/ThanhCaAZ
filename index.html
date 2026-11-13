@@ -3899,9 +3899,8 @@ let thoaManPhimTat = tuKhoaLoiTho.length < 5 ? dongTho.includes(chuoiBocGoc) : (
 // 🎙️ HÀM LỌC LẦN 2 TÁCH BIỆT: ĐỐI CHIẾU TỪ ĐẦU TIÊN CỦA GIỌNG ĐỌC VÀ TỰA BÀI
 // =========================================================================
 function hamLocTuDauTienMic(danhSachGoc, chuoiGocMic) {
-    // Nếu đang quét trong nội dung lời bài hát thì nhả phanh trả list gốc ngay, không bẫy rác
+    // Nếu đang quét trong nội dung lời bài hát thì chuyển thẳng sang Tầng 6
     if (window.dangTimTrongNoiDung === true) {
-        // Kích hoạt Tầng Lọc 6 khóa đuôi kể cả khi quét lời nếu có cờ hiệu gài ngầm
         return thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic);
     }
 
@@ -3909,26 +3908,43 @@ function hamLocTuDauTienMic(danhSachGoc, chuoiGocMic) {
 
     let lamSachT0ChuDungSan = (str) => {
         if (!str) return "";
-        return String(str).toLowerCase().normalize("NFC").trim();
+        return String(str)
+            .toLowerCase()
+            .normalize("NFC")
+            .replace(/[.,!?;:()"'-]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
     };
 
     let cauDocSach = lamSachT0ChuDungSan(chuoiGocMic);
     if (/^\d+$/.test(cauDocSach.replace(/\s+/g, ""))) return danhSachGoc;
 
-    // --- TẦNG 5: Tiến hành đối chiếu Tựa đề hai chiều để giữ phom dáng bài hát gốc ---
-    let danhSachLocSachRac = danhSachGoc.filter(baiHat => {
+    // --- TẦNG 5 NẤC 1 (LUẬT GỐC): Không khớp nguyên tựa có dấu thì loại bỏ ---
+    let danhSachKhopNguyenTua = danhSachGoc.filter(baiHat => {
         if (!baiHat || !baiHat.tuaBai) return false;
-        if (lamSachT0ChuDungSan(baiHat.tuaBai) === "zzz") return true; 
+        let tuaChinhTrongMay = lamSachT0ChuDungSan(baiHat.tuaBai);
+        if (tuaChinhTrongMay === "zzz") return true;
 
-        let tuaChinhTrongMay = lamSachT0ChuDungSan(baiHat.tuaBai); 
-        let cauDocCuaCu = lamSachT0ChuDungSan(chuoiGocMic);        
-
-        return cauDocCuaCu.includes(tuaChinhTrongMay) || tuaChinhTrongMay.includes(cauDocCuaCu);
+        return cauDocSach.includes(tuaChinhTrongMay) || tuaChinhTrongMay.includes(cauDocSach);
     });
+
+    // --- TẦNG 5 NẤC 2 (DỰ PHÒNG): Chỉ bật khi Nấc 1 ra 0 bài (do Mic nghe nhầm dấu) -> Giữ bài trùng từ đầu tiên ---
+    let danhSachLocSachRac = danhSachKhopNguyenTua;
+    if (danhSachLocSachRac.length === 0) {
+        let tuDauMic = cauDocSach.split(" ").shift() || "";
+        danhSachLocSachRac = danhSachGoc.filter(baiHat => {
+            if (!baiHat || !baiHat.tuaBai) return false;
+            let tuaChinhTrongMay = lamSachT0ChuDungSan(baiHat.tuaBai);
+            if (tuaChinhTrongMay === "zzz") return true;
+
+            let tuDauTuaBai = tuaChinhTrongMay.split(" ").shift() || "";
+            return tuDauMic !== "" && tuDauTuaBai === tuDauMic;
+        });
+    }
 
     let listXuatXuongCuoiCung = danhSachLocSachRac.length > 0 ? danhSachLocSachRac : danhSachGoc;
 
-    // 🚀 TẦNG 5 NHẢ KẾT QUẢ -> TRIỆU HỒI TẦNG LÒC 6 CHÍNH THỨC KHÓA ĐUÔI SO NGƯỢC TÁC GIẢ
+    // 🚀 TẦNG 5 NHẢ KẾT QUẢ -> TRIỆU HỒI TẦNG LỌC 6 KHÓA ĐUÔI TÁC GIẢ
     listXuatXuongCuoiCung = thucHienPhanTangLoc6(listXuatXuongCuoiCung, chuoiGocMic);
 
     // Mạch hồi sinh bộ gõ, tháo phanh đơ phím kịch trần cho điện thoại di động
@@ -3939,13 +3955,14 @@ function hamLocTuDauTienMic(danhSachGoc, chuoiGocMic) {
         }
         var oInputGoc = document.getElementById('searchInput');
         if (oInputGoc) {
-            oInputGoc.removeAttribute('inputmode'); // Phá băng cảm ứng
+            oInputGoc.removeAttribute('inputmode');
             oInputGoc.style.setProperty("color", "#ffffff", "important");
         }
     } catch (errGL) {}
 
     return listXuatXuongCuoiCung;
 }
+
 
 // 🛠️ LÕI MÃ NGUỒN TẦNG LỌC 6 HOÀN CHỈNH BỌC THÉP CHỐNG TRẮNG MÀN HÌNH
 function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
