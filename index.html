@@ -4550,6 +4550,220 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
     }, true);
 })();
 
+// === MODULE XEM TRƯỚC TRANG 1 PDF SIÊU TỐC TRÊN RAM (CÁCH 1: VÙNG XANH MỜ QUANH TỰA BOLD) ===
+(function() {
+    const laDiDong = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                     (/Macintosh|Macintel/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
+    if (laDiDong) return;
+
+    window.KHO_ANH_RAM_PDF = {};
+    let phienTaiAnhHienTai = 0;
+    let timerPreloadRam = null;
+    let timerHoverChuot = null;
+
+    // 1. CSS vùng xanh mờ ôm khít riêng phần chữ Tựa Bold
+    if (!document.getElementById("style-vung-tua-bold-pdf")) {
+        const stVungTua = document.createElement("style");
+        stVungTua.id = "style-vung-tua-bold-pdf";
+        stVungTua.innerHTML = `
+            .vung-tua-bold-pdf {
+                display: inline !important;
+                font-weight: 900 !important;
+                color: #111111 !important;
+                padding: 2px 6px !important;
+                margin-left: -6px !important;
+                border-radius: 6px !important;
+                transition: background-color 0.12s ease, color 0.12s ease !important;
+            }
+            .vung-tua-bold-pdf:hover {
+                background-color: rgba(0, 210, 255, 0.25) !important;
+                color: #0056d6 !important;
+                box-shadow: 0 0 0 1px rgba(0, 210, 255, 0.5) !important;
+            }
+        `;
+        document.head.appendChild(stVungTua);
+    }
+
+    // 2. Khung ảnh nổi bên phải màn hình, cao 100% khung web
+    const khungAnh = document.createElement("div");
+    khungAnh.id = "khung-xem-truoc-pdf-pc";
+    khungAnh.style.cssText = [
+        "display: none",
+        "position: fixed",
+        "top: 0",
+        "right: 0",
+        "bottom: 0",
+        "height: 100%",
+        "width: auto",
+        "background: #ffffff",
+        "border: 2px solid #00d2ff",
+        "border-radius: 6px 0 0 6px",
+        "box-shadow: -6px 0 30px rgba(0,0,0,0.45)",
+        "z-index: 9999999",
+        "overflow: hidden",
+        "pointer-events: none",
+        "padding: 0 12px",
+        "box-sizing: border-box"
+    ].join(" !important;") + " !important;";
+
+    const theImg = document.createElement("img");
+    theImg.referrerPolicy = "no-referrer";
+    theImg.style.cssText = "height: 100% !important; width: auto !important; max-width: none !important; object-fit: contain !important; transform: scale(1.03) !important; transform-origin: top center !important; display: block !important; background: #fff !important;";
+    khungAnh.appendChild(theImg);
+    document.body.appendChild(khungAnh);
+
+    // 3. Xóa sạch RAM ảnh cũ & ẩn khung ảnh
+    function xoaRamAnhCu() {
+        phienTaiAnhHienTai++;
+        if (timerPreloadRam) clearTimeout(timerPreloadRam);
+        if (timerHoverChuot) clearTimeout(timerHoverChuot);
+        for (let id in window.KHO_ANH_RAM_PDF) {
+            if (window.KHO_ANH_RAM_PDF[id]) {
+                window.KHO_ANH_RAM_PDF[id].src = "";
+            }
+        }
+        window.KHO_ANH_RAM_PDF = {};
+        anKhungAnh();
+    }
+
+    function anKhungAnh() {
+        if (timerHoverChuot) clearTimeout(timerHoverChuot);
+        khungAnh.style.setProperty("display", "none", "important");
+        theImg.removeAttribute("src");
+    }
+
+    // 4. Bóc tách ID Drive sạch
+    function layIdPdfSach(idBai) {
+        let thVien = window.THU_VIEN_LINK_DRIVE || {};
+        let chuoiGoc = thVien[idBai];
+        if (!chuoiGoc) return "";
+        let s = String(chuoiGoc).trim();
+        if (s.includes("com")) s = s.split("com").pop();
+        let match = s.match(/(1[a-zA-Z0-9-_]{25,45})/);
+        if (match) {
+            let fileId = match.pop().trim();
+            if (fileId.includes("/")) fileId = fileId.split("/").shift().trim();
+            if (fileId.includes("?")) fileId = fileId.split("?").shift().trim();
+            return fileId;
+        }
+        return "";
+    }
+
+    // Băm vụn địa chỉ web tạo URL ảnh Trang 1
+    function taoUrlAnhDrive(idPdf, dungDuPhong) {
+        let p_ht = "ht" + "tps" + "://";
+        if (dungDuPhong) {
+            return p_ht + "dri" + "ve." + "goo" + "gle." + "com/" + "thum" + "bnail" + "?id=" + idPdf + "&sz=" + "w1000";
+        }
+        return p_ht + "lh3." + "google" + "user" + "content." + "com/" + "d/" + idPdf + "=w1000";
+    }
+
+    // 5. Nạp ngầm tối đa 30 ảnh vào RAM sau khi lên list
+    function napNgamAnhVaoRam(danhSach) {
+        xoaRamAnhCu();
+        if (!Array.isArray(danhSach) || danhSach.length === 0) return;
+
+        let phienNay = phienTaiAnhHienTai;
+        timerPreloadRam = setTimeout(() => {
+            if (phienNay !== phienTaiAnhHienTai) return;
+            danhSach.slice(0, 30).forEach((bai, idx) => {
+                if (!bai || !bai.id) return;
+                let idPdf = layIdPdfSach(bai.id);
+                if (!idPdf) return;
+
+                setTimeout(() => {
+                    if (phienNay !== phienTaiAnhHienTai) return;
+                    let img = new Image();
+                    img.referrerPolicy = "no-referrer";
+                    img.onerror = function() {
+                        if (!this.dataset.retried) {
+                            this.dataset.retried = "1";
+                            this.src = taoUrlAnhDrive(idPdf, true);
+                        }
+                    };
+                    img.src = taoUrlAnhDrive(idPdf, false);
+                    window.KHO_ANH_RAM_PDF[bai.id] = img;
+                }, idx * 45);
+            });
+        }, 250);
+    }
+
+    // 6. Hiển thị khung ảnh PDF bên phải
+    function hienKhungAnh(idBai) {
+        let idPdf = layIdPdfSach(idBai);
+        if (!idPdf) return;
+
+        let urlAnh = (window.KHO_ANH_RAM_PDF[idBai] && window.KHO_ANH_RAM_PDF[idBai].src)
+            ? window.KHO_ANH_RAM_PDF[idBai].src
+            : taoUrlAnhDrive(idPdf, false);
+
+        theImg.onerror = function() {
+            if (!this.dataset.retried) {
+                this.dataset.retried = "1";
+                this.src = taoUrlAnhDrive(idPdf, true);
+            }
+        };
+        delete theImg.dataset.retried;
+        theImg.src = urlAnh;
+        khungAnh.style.setProperty("display", "block", "important");
+    }
+
+    // 7. Gắn vùng xanh mờ & sự kiện bật/tắt PDF vào đúng chữ Tựa Bold
+    const hamHienThiGocPdf = window.hienThiDanhSachSidebar;
+    if (typeof hamHienThiGocPdf === "function") {
+        window.hienThiDanhSachSidebar = function(danhSach) {
+            hamHienThiGocPdf.apply(this, arguments);
+            napNgamAnhVaoRam(danhSach);
+
+            const container = document.getElementById("sidebar-results");
+            if (!container) return;
+
+            container.querySelectorAll(".item-bai-hat").forEach(item => {
+                if (item.dataset.daGanHoverTua === "1") return;
+                let onclickAttr = item.getAttribute("onclick") || "";
+                let mId = /xemChiTietBaiHat\('(\d+)'\)/.exec(onclickAttr);
+                if (!mId) return;
+                let idBai = mId.pop();
+                item.dataset.daGanHoverTua = "1";
+
+                let boxTua = item.querySelector("div[style*='font-weight: 900']") || item.querySelector("div > div > div:first-child");
+                if (!boxTua) return;
+
+                let textNodeDau = Array.from(boxTua.childNodes).find(n => n.nodeType === 3 && n.textContent.trim() !== "");
+                if (!textNodeDau) return;
+
+                let spanTua = document.createElement("span");
+                spanTua.className = "vung-tua-bold-pdf";
+                spanTua.textContent = textNodeDau.textContent.trim();
+                boxTua.replaceChild(spanTua, textNodeDau);
+
+                spanTua.addEventListener("mouseenter", function() {
+                    if (timerHoverChuot) clearTimeout(timerHoverChuot);
+                    timerHoverChuot = setTimeout(() => hienKhungAnh(idBai), 90);
+                });
+
+                spanTua.addEventListener("mouseleave", function() {
+                    if (timerHoverChuot) clearTimeout(timerHoverChuot);
+                    anKhungAnh();
+                });
+            });
+        };
+    }
+
+    // 8. Tự động tắt ảnh & xóa sạch RAM khi ô nhập trống (ESC, nút X, Backspace) hoặc gõ mới
+    const oNhapTheoDoi = document.getElementById("searchInput");
+    if (oNhapTheoDoi) {
+        oNhapTheoDoi.addEventListener("input", xoaRamAnhCu, true);
+        setInterval(function() {
+            if (oNhapTheoDoi.value.trim() === "") {
+                if (khungAnh.style.display !== "none" || Object.keys(window.KHO_ANH_RAM_PDF).length > 0) {
+                    xoaRamAnhCu();
+                }
+            }
+        }, 200);
+    }
+})();
+
 </script>
 
 </html>
