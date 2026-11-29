@@ -4338,7 +4338,233 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
     }
 })();
 
+// === MODULE PC ĐỘC LẬP: SAU 1S GÁN CM = CHUỖI GÕ VÀ CHẠY LUỒNG MIC CÓ SẴN ===
+(function() {
+    const laDiDong = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                     (/Macintosh|Macintel/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
+    if (laDiDong) return;
 
+    // 1. Sửa dòng 1 của bảng hướng dẫn riêng cho PC
+    const dong1HuongDan = document.querySelector('.instruction-box.khong-gian-huong-dan p:first-child');
+    if (dong1HuongDan) {
+        dong1HuongDan.innerHTML = '💡 Lưu ý: <span style="background: #fff; padding: 2px 6px; border: 1px solid #ddd; border-radius: 4px; font-weight: bold; color: #0068ff;">Gõ tựa hay nội dung bài, gõ tắt chữ cái đầu từ, gõ không/có dấu hoặc đọc vào MIC đều được.</span>';
+    }
+
+    // 2. Tắt vĩnh viễn hộp cảnh báo "Xin gõ tắt chữ đầu từ" trên PC
+    const hopCanhBaoPC = document.getElementById('canh-bao-go-tat');
+    if (hopCanhBaoPC) hopCanhBaoPC.remove();
+
+    const oNhapPC = document.getElementById('searchInput');
+
+    const nutTronPC = document.getElementById('actionCircle');
+    if (!oNhapPC) return;
+
+    let chuoiPhimThoPC = "";
+    let boDem1GiayPC = null;
+
+    function dichVniTelexSangTiengViet(str) {
+        if (!str) return "";
+        let s = str.toLowerCase().normalize("NFC");
+        s = s.replace(/a6|aa/g, "â").replace(/a8|aw/g, "ă")
+             .replace(/e6|ee/g, "ê")
+             .replace(/o6|oo/g, "ô").replace(/o7|ow/g, "ơ")
+             .replace(/u7|uw/g, "ư")
+             .replace(/d9|dd/g, "đ");
+
+        const bangDau = {
+            'a': ['á','à','ả','ã','ạ'], 'ă': ['ắ','ằ','ẳ','ẵ','ặ'], 'â': ['ấ','ầ','ẩ','ẫ','ậ'],
+            'e': ['é','è','ẻ','ẽ','ẹ'], 'ê': ['ế','ề','ể','ễ','ệ'], 'i': ['í','ì','ỉ','ĩ','ị'],
+            'o': ['ó','ò','ỏ','õ','ọ'], 'ô': ['ố','ồ','ổ','ỗ','ộ'], 'ơ': ['ớ','ờ','ở','ỡ','ợ'],
+            'u': ['ú','ù','ủ','ũ','ụ'], 'ư': ['ứ','ừ','ử','ữ','ự'], 'y': ['ý','ỳ','ỷ','ỹ','ỵ']
+        };
+
+        return s.split(/\s+/).map(tu => {
+            let kqTu = tu;
+            let mVni = kqTu.match(/^([a-zđăâêôơư]+)([1-5])([a-z]*)$/);
+            if (mVni) {
+                let than = mVni.at(1) + mVni.at(3);
+                let idx = parseInt(mVni.at(2), 10) - 1;
+                for (let na in bangDau) {
+                    if (than.includes(na)) { kqTu = than.replace(na, bangDau[na].at(idx)); break; }
+                }
+            }
+            let mTx = kqTu.match(/^([a-zđăâêôơư]{2,})([sfrxj])$/);
+            if (mTx) {
+                let than = mTx.at(1);
+                let mapTx = { 's': 0, 'f': 1, 'r': 2, 'x': 3, 'j': 4 };
+                let idx = mapTx[mTx.at(2)];
+                for (let na in bangDau) {
+                    if (than.includes(na)) { kqTu = than.replace(na, bangDau[na].at(idx)); break; }
+                }
+            }
+            return kqTu;
+        }).join(" ");
+    }
+
+    function thucThiQuyTrinhMicCoSan(CM) {
+        if (!CM || !CM.trim()) return;
+
+        window.tangLoc6Active = false;
+        window.tacGiaThat = "";
+        window.dangBiKhoaChuDo = false;
+        window.doDaiChuKhiBatDauSai = 0;
+        window.dangTimTrongNoiDung = false;
+
+        let giaTri = CM.replace(/\.$/, '').trim();
+        giaTri = giaTri.replace(/(\d)(?=\d)/g, '$1 ');
+        if (typeof tachDanhTuCoDauChuanHex === "function") {
+            giaTri = tachDanhTuCoDauChuanHex(giaTri);
+        }
+
+        let boDauNhanh = giaTri.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^a-zA-Z0-9\s-]/g, "");
+        let cacTu = boDauNhanh.split(/[\s-]+/).filter(t => t.trim() !== "");
+        let chuoiPhimTatHoa = cacTu.map(t => t.charAt(0).toUpperCase()).join("");
+
+        if (/^\d+$/.test(giaTri.replace(/\s+/g, ""))) {
+            chuoiPhimTatHoa = giaTri.replace(/\s+/g, "");
+        }
+        if (!chuoiPhimTatHoa) return;
+
+        window.chuoiMicGocChoTang7 = giaTri;
+        window.chuoiMicChoT8 = giaTri;
+
+        if (typeof thucHienTimKiemThanhCa === "function") {
+            thucHienTimKiemThanhCa(chuoiPhimTatHoa);
+        }
+
+        if (window.DANH_SACH_MA_TONG_GOC && window.KHO_LOI_TONG) {
+            let mangBaiHatHienTai = [];
+            let chuoiBocGoc = `|${chuoiPhimTatHoa.toLowerCase()}|`;
+            let tuKhoaLoiTho = chuoiPhimTatHoa.toLowerCase();
+
+            window.DANH_SACH_MA_TONG_GOC.forEach(dong => {
+                let dongTho = dong ? dong.trim().toLowerCase() : "";
+                let thoaMan = tuKhoaLoiTho.length < 5
+                    ? dongTho.includes(chuoiBocGoc)
+                    : (dongTho.includes(chuoiBocGoc) || (window.dangTimTrongNoiDung && dongTho.includes(tuKhoaLoiTho)));
+
+                if (thoaMan) {
+                    let matchId = dongTho.match(/@(\d+)/);
+                    if (matchId && matchId.at(1)) {
+                        let idSoStr = matchId.at(1).trim();
+                        let doanTho = window.KHO_LOI_TONG[idSoStr] || "";
+                        if (doanTho) {
+                            let tua = "", tg = "Chưa rõ", loi = "";
+                            if (doanTho.includes('_')) {
+                                let p = doanTho.split('_');
+                                tua = (p.at(0) || "").trim();
+                                let c = p.slice(1).join('_').split('\n');
+                                tg = (c.at(0) || "Chưa rõ").trim();
+                                loi = c.slice(1).join('\n').trim();
+                            } else {
+                                let c = doanTho.split('\n');
+                                tua = (c.at(0) || "Chưa rõ").trim();
+                                loi = c.slice(1).join('\n').trim();
+                            }
+                            mangBaiHatHienTai.push({ id: idSoStr, tuaBai: tua, tacGia: tg, loiBaiHat: loi });
+                        }
+                    }
+                }
+            });
+
+            if (typeof hamLocTuDauTienMic === "function" && typeof hienThiDanhSachSidebar === "function") {
+                let dsSach = hamLocTuDauTienMic(mangBaiHatHienTai, giaTri);
+                hienThiDanhSachSidebar(dsSach);
+
+                let nXanh = document.getElementById("nutChiaSeZaloThongMinh");
+                let nDo = document.getElementById("nutGuiPdfZaloPC");
+                if (dsSach && dsSach.length > 0) {
+                    oNhapPC.style.setProperty("color", "#ffffff", "important");
+                    if (nXanh) nXanh.style.setProperty("display", "flex", "important");
+                    if (nDo) nDo.style.setProperty("display", "none", "important");
+                } else {
+                    oNhapPC.style.setProperty("color", "#ff4d4d", "important");
+                    if (nXanh) nXanh.style.setProperty("display", "none", "important");
+                    if (nDo) nDo.style.setProperty("display", "flex", "important");
+                }
+            }
+        }
+    }
+    oNhapPC.addEventListener('keydown', function(e) {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'Backspace') { chuoiPhimThoPC = chuoiPhimThoPC.slice(0, -1); return; }
+        if (e.key === 'Escape') { chuoiPhimThoPC = ""; if (boDem1GiayPC) clearTimeout(boDem1GiayPC); return; }
+        if (e.key === ' ') { chuoiPhimThoPC += " "; return; }
+        if (e.key && e.key.length === 1 && /^[a-zA-Z0-9]$/.test(e.key)) {
+            if (e.key.toLowerCase() === 'z') return;
+            chuoiPhimThoPC += e.key.toLowerCase();
+        }
+    }, true);
+
+    if (nutTronPC) {
+        nutTronPC.addEventListener('click', function() {
+            chuoiPhimThoPC = "";
+            if (boDem1GiayPC) clearTimeout(boDem1GiayPC);
+        }, true);
+    }
+
+    oNhapPC.addEventListener('input', function(e) {
+        if (!e.isTrusted || e.inputType === 'insertFromPaste') return;
+        e.stopImmediatePropagation();
+
+        let giaTri = oNhapPC.value;
+        if (giaTri.trim() !== "") {
+            document.querySelectorAll('.khong-gian-huong-dan').forEach(k => k.remove());
+            const nhanPc = document.getElementById('nhan-cai-dat-pc-tu-dong');
+            if (nhanPc) nhanPc.style.setProperty('display', 'none', 'important');
+            if (nutTronPC) {
+                nutTronPC.style.setProperty("display", "flex", "important");
+                nutTronPC.className = "control-circle show-close";
+            }
+        }
+
+        let pos = oNhapPC.selectionStart;
+        oNhapPC.value = giaTri.toUpperCase();
+        try { oNhapPC.setSelectionRange(pos, pos); } catch (err) {}
+
+        if (giaTri.trim() === "") {
+            chuoiPhimThoPC = "";
+            if (boDem1GiayPC) clearTimeout(boDem1GiayPC);
+            oNhapPC.style.setProperty("color", "#ffffff", "important");
+            const khay = document.getElementById("sidebar-results");
+            if (khay) { khay.innerHTML = ""; khay.style.setProperty("display", "none", "important"); }
+            let nXanh = document.getElementById("nutChiaSeZaloThongMinh");
+            let nDo = document.getElementById("nutGuiPdfZaloPC");
+            if (nXanh) nXanh.style.setProperty("display", "flex", "important");
+            if (nDo) nDo.style.setProperty("display", "none", "important");
+            return;
+        }
+
+        if (boDem1GiayPC) clearTimeout(boDem1GiayPC);
+        boDem1GiayPC = setTimeout(function() {
+            let chuoiTrim = oNhapPC.value.trim();
+            if (!chuoiTrim) return;
+
+            let coBlank = oNhapPC.value.includes(" ");
+
+            if (!coBlank) {
+                let coDau = chuoiTrim.normalize("NFD").replace(/[\u0300-\u036f]/g, "") !== chuoiTrim || /[đĐ]/.test(chuoiTrim);
+                let laSo = /^\d+$/.test(chuoiTrim);
+                if (laSo || !coDau) {
+                    let maTat = (chuoiPhimThoPC && chuoiPhimThoPC.replace(/\s/g, "").length >= chuoiTrim.length)
+                        ? chuoiPhimThoPC.replace(/\s/g, "").toUpperCase()
+                        : chuoiTrim.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "D").replace(/[^A-Z0-9]/g, "");
+
+                    let coBaiTat = laSo || (window.DANH_SACH_MA_TONG_GOC || []).some(d => d && d.toLowerCase().includes(`|${maTat.toLowerCase()}|`));
+                    if (coBaiTat) {
+                        oNhapPC.value = maTat;
+                        if (typeof thucHienTimKiemThanhCa === "function") thucHienTimKiemThanhCa(maTat);
+                        return;
+                    }
+                }
+            }
+
+            let CM = dichVniTelexSangTiengViet(chuoiTrim);
+            thucThiQuyTrinhMicCoSan(CM);
+        }, 1000);
+    }, true);
+})();
 </script>
 
 </html>
