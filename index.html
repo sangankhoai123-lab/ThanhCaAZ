@@ -352,13 +352,13 @@
             100% { transform: rotateX(360deg) rotateY(360deg); }
         }
 
-        /* 🍏 HIỆU ỨNG 2: Chữ trượt từ trái vào ➔ dừng nghỉ đúng 0.5s ➔ lộn nhào dọc từ trên xuống 1 vòng (Dùng chung cho máy mạnh, Android, PC) */
-        .logo-chu-chay-trai-phai {
-            position: relative !important;
-            transform-style: preserve-3d !important;
-            animation: hanhTrinhChayNheNangDieuToc var(--toc-do-dien-logo) linear forwards !important; /* 🔒 TỰ ĐỘNG ĂN THEO BIẾN TRÊN ĐẦU TRANG */
-            animation-fill-mode: forwards !important; /* 🔒 ÉP GHIM CỐ ĐỊNH: Khóa cứng ảnh tại mốc đích 100%, chống chớp hình */
-        }
+      /* 🍏 HIỆU ỨNG ĐỒNG BỘ RAM: Logo xoay đều liên tục cho đến khi JSON nạp xong hoặc chạm trần 15s */
+      .logo-chu-chay-trai-phai {
+          position: relative !important;
+          transform-style: preserve-3d !important;
+          will-change: transform !important;
+          animation: xoayNgangTráiPhảiTrước 2.5s linear infinite !important;
+      }
 
         @keyframes hanhTrinhChayNheNangDieuToc {
             0%   { transform: translateX(-100vw) rotateX(0deg); opacity: 0; }
@@ -447,12 +447,12 @@
             --toc-do-dien-logo: 2.5s !important;
         }
 
-        /* 🍏 HIỆU ỨNG ĐỒNG BỘ TOÀN APP: Chữ trượt từ trái vào ➔ dừng nghỉ đúng 0.5s tĩnh lặng ➔ lộn nhào dọc từ trên xuống trọn vẹn đúng 1 vòng */
+        /* 🍏 HIỆU ỨNG ĐỒNG BỘ RAM: Logo xoay đều liên tục cho đến khi JSON nạp xong hoặc chạm trần 15s */
         .logo-chu-chay-trai-phai {
             position: relative !important;
             transform-style: preserve-3d !important;
-            animation: hanhTrinhChayNheNangDieuToc var(--toc-do-dien-logo) linear forwards !important; /* 🔒 TỰ ĐỘNG ĂN THEO BIẾN TRÊN ĐẦU TRANG */
-            animation-fill-mode: forwards !important; /* 🔒 ÉP GHIM CỐ ĐỊNH: Khóa cứng ảnh vĩnh viễn tại đích mốc 100%, chống chớp hình */
+            will-change: transform !important;
+            animation: xoayNgangTráiPhảiTrước 2.5s linear infinite !important;
         }
 
         @keyframes hanhTrinhChayNheNangDieuToc {
@@ -1228,10 +1228,15 @@ async function khoiTaoHeThongDuLieuGoc() {
         };
         window.epCưỡngChếSoBaiBanner();
         
-        // Kích hoạt kết nối lắng nghe sự kiện ô nhập liệu Input
-        if (typeof kichHoatSuKienInput === "function") {
-            kichHoatSuKienInput();
-        }
+      // Kích hoạt kết nối lắng nghe sự kiện ô nhập liệu Input
+      if (typeof kichHoatSuKienInput === "function") {
+          kichHoatSuKienInput();
+      }
+
+      // 🎯 CHỐT HẠ TỨC THÌ: Dừng xoay logo & mở khóa MIC ngay khi JSON nạp xong 100%
+      if (typeof window.hoanTatNapDuLieuVaMoKhoa === "function") {
+          window.hoanTatNapDuLieuVaMoKhoa();
+      }
 
         // 🍏 Đã khử mạch dừng cũ lệch nhịp để chuyển sang mạch cảm biến RAM thực tế phía dưới
 
@@ -2600,97 +2605,44 @@ function xemChiTietBaiHat(id) {
 // Khởi tạo kích hoạt hệ thống nạp RAM tự động khi mở trang web
 window.onload = khoiTaoHeThongDuLieuGoc;
 
-// 🍏 MẠCH CẢM BIẾN TOÀN CỤC BIỆT LẬP: Khởi nổ độc lập ngay mili-giây đầu nạp trang, tóm chuẩn cổng Shortcut Apple để đồng bộ điều tốc nhả phanh, quét sạch lỗi đơ nạp JSON
+// 🍏 MẠCH ĐỒNG BỘ LOGO & KHÓA MIC (TỐI ĐA 15 GIÂY CHỐNG TREO)
 (function() {
-    // 🕵️ TẦNG 1: Bẫy cờ hiệu dòng máy vật lý và cờ Shortcut Apple rìa ngoài hàm, kích nổ tức thì không hoãn nhịp
-    let checkIp = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-    let checkMac = /Macintosh|Macintel/i.test(navigator.platform) && navigator.maxTouchPoints > 1;
-    let laAppleGoc = (checkIp || checkMac) && !window.MSStream;
-    let chuoiUrl = String(window.location.search).toLowerCase();
-    let laShortcutThucSu = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || chuoiUrl.includes('shortcut');
-    
-    // Đóng đinh biến ghim toàn cục tàng hình bọc thép
-    let LA_SHORTCUT_IPHONE_CHINH_THUC = laAppleGoc && laShortcutThucSu;
+    let daMoKhoaHeThong = false;
 
-    // ÉP GẦN CLASS CHỮ CHẠY TỨC THÌ: Gom tất cả các thiết bị dùng chung hoạt ảnh lướt nhẹ nhàng từ ngoài sườn trái vào đích
+    // 1. Cho Logo bắt đầu xoay ngay khi mở trang
     let mangLogoThuc = [document.getElementById('logoAnhDtGoc'), document.getElementById('logoAnhPcGoc')];
     mangLogoThuc.forEach(function(logo) {
         if (logo) logo.classList.add('logo-chu-chay-trai-phai');
     });
 
-    // 🎯 TẦNG 2: Bộ cảm biến quét ngầm kho dữ liệu RAM bài hát
-    let dongHoQuetRam = setInterval(function() {
-        try {
-            let khoLoi = window.KHO_LOI_TONG || {};
-            let soLuongBaiThucTe = Object.keys(khoLoi).length;
-            
-            if (soLuongBaiThucTe > 30000) {
-                clearInterval(dongHoQuetRam); // Tiêu diệt đồng hồ quét để giải phóng CPU máy yếu
-                
-                // ĐỌC ĐỘNG BIẾN SỐ TỐI CAO CSS ĐỂ CĂN THỜI GIAN HOÃN DIỄN THẨM MỸ MẶC ĐỊNH
-                let thoiGianHoanThucTe = 2500; 
-                try {
-                    let giaTriBienCss = getComputedStyle(document.documentElement).getPropertyValue('--toc-do-dien-logo').trim();
-                    let soGiayStr = giaTriBienCss.replace(/[^\d\.]/g, '');
-                    if (soGiayStr && !isNaN(soGiayStr)) {
-                        thoiGianHoanThucTe = parseFloat(soGiayStr) * 1000; // Đổi tự động ra mili-giây (Ví dụ: 2.5s thành 2500ms)
-                    }
-                } catch (e) { thoiGianHoanThucTe = 2500; }
-                
-                // ĐỐI CHIẾU CỜ HIỆU GHIM TOÀN CỤC: Nếu KHÔNG PHẢI iPhone ngoài Màn hình chính (Tức là PC, Android, Zalo), bẻ gãy thời gian chờ, nhả phanh ngay ở mốc 800ms mặc định chân phương cũ không thay đổi
-                if (LA_SHORTCUT_IPHONE_CHINH_THUC !== true) {
-                    thoiGianHoanThucTe = 800;
-                }
-                
-                // Phóng lệnh phá phanh khóa ngầm cảm ứng bấm ghim khít khịt vào điểm hoạt ảnh chữ chạy đứng im cố định tại đích
-                setTimeout(function() {
-                    let oVanhTron = document.getElementById('actionCircle');
-                    if (oVanhTron) {
-                        oVanhTron.classList.remove('khoa-cho-ram'); // Nhả khóa cảm ứng và mở cổng mở Mic ON rực rỡ cho các cụ dùng
-                    }
-                    console.log("🎉 HỆ THỐNG PHẲNG LÝ: Điểm chuyển giao lướt nghỉ nhào dọc kết thúc đứng im bọc thép mượt mà.");
-                }, thoiGianHoanThucTe);
+    // 2. Bộ đếm giới hạn tối đa 15 giây (15000ms) đề phòng rớt mạng gây treo logo
+    let timerGioiHan15s = setTimeout(function() {
+        window.hoanTatNapDuLieuVaMoKhoa();
+    }, 15000);
+
+    // 3. Hàm chốt hạ: Dừng xoay Logo thẳng góc & mở khóa nút MIC lập tức
+    window.hoanTatNapDuLieuVaMoKhoa = function() {
+        if (daMoKhoaHeThong) return;
+        daMoKhoaHeThong = true;
+        clearTimeout(timerGioiHan15s);
+
+        // Dừng xoay Logo và trả về vị trí thẳng đứng chính tâm
+        mangLogoThuc.forEach(function(logo) {
+            if (logo) {
+                logo.classList.remove('logo-chu-chay-trai-phai', 'logo-dang-tai-ram');
+                logo.style.transform = 'none';
             }
-        } catch (errRam) {}
-    }, 200); // Tần suất quét 0.2 giây thông suốt
+        });
+
+        // Nhả khóa nút MIC & dấu X để người dùng bấm được ngay
+        let oVanhTron = document.getElementById('actionCircle');
+        if (oVanhTron) {
+            oVanhTron.classList.remove('khoa-cho-ram');
+        }
+        console.log("🎉 Đã nạp xong dữ liệu: Logo dừng xoay và MIC mở khóa tức thì!");
+    };
 })();
 
-
-
-
-
-
-
-
-// 🍏 CẢM BIẾN RAM THÀNH CÔNG: Quét mịn theo dõi dữ liệu thực tế trong RAM để nhả khóa nút X và dừng xoay logo tức thì
-(function() {
-    let dongHoQuetRam = setInterval(function() {
-        try {
-            let khoLoi = window.KHO_LOI_TONG || {};
-            let soLuongBaiThucTe = Object.keys(khoLoi).length;
-            
-            // Chỉ khi số lượng bài hát được phân tích hoàn chỉnh trong RAM đạt mốc sẵn sàng ổn định
-            if (soLuongBaiThucTe > 30000) {
-                clearInterval(dongHoQuetRam); // Khai tử đồng hồ quét ngay để giải phóng CPU
-                
-                // Mạch hoãn 800ms cuối cùng để iPhone 6S ổn định hẳn phần cứng Micro rồi mới nhả trận địa
-                setTimeout(function() {
-                    // 1. Dừng xoay logo ngay lập tức
-                    document.querySelectorAll('.logo-dang-tai-ram').forEach(function(anhLogo) {
-                        anhLogo.classList.remove('logo-dang-tai-ram');
-                    });
-                    
-                    // 2. Phá băng, nhả khóa cứng nút X và vành tròn điều khiển để các cụ tương tác
-                    let oVanhTron = document.getElementById('actionCircle');
-                    if (oVanhTron) {
-                        oVanhTron.classList.remove('khoa-cho-ram');
-                    }
-                    console.log("🎉 RAM THÔNG SUỐT: Hệ thống đã chuẩn bị xong xuôi hoàn toàn. Nhả khóa Mic thực tế!");
-                }, 800);
-            }
-        } catch (errRam) {}
-    }, 200); // Tần suất quét 0.2 giây một nhịp, tự động co giãn thông minh không lo tổn hại độ chờ
-})();
 
 // Mặc định ép giao diện PC luôn ở trạng thái thu nhỏ gọn gàng khi vừa tải trang
 if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
