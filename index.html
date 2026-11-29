@@ -4007,9 +4007,8 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
 
     return danhSachGoc;
 }
-
 // =========================================================================
-// 🎯 MẠCH TẦM SOÁT HỘP ĐEN TỐI GIẢN THEO 1 CÔNG TẮC CONG_TAC_F8_DUY_NHAT
+// 🎯 MẠCH TẦM SOÁT HỘP ĐEN & XUẤT DÃY TỰA MỘT TỪ THEO CONG_TAC_F8_DUY_NHAT
 // =========================================================================
 (function() {
     // 1. CHỐT CHẶN CÔNG TẮC: Nếu đặt số 0 -> Quét sạch, triệt tiêu hộp đen lập tức và ngắt mạch vĩnh viễn
@@ -4023,10 +4022,10 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
         }
         let boxCu = document.getElementById("debug-theo-doi") || document.getElementById("box-theo-doi-du-lieu");
         if (boxCu) boxCu.remove();
-        return; // Bẻ mạch quay xe tại đây, cấm không cho chạy tiếp xuống dưới
+        return; 
     }
 
-    // 2. KHỞI TẠO NỀN: Nếu đặt số 1 -> Mở khóa sẵn sàng một hộp đen tàng hình bám biên góc dưới phải
+    // 2. KHỞI TẠO NỀN: Nếu đặt số 1 -> Dựng hộp đen bám góc dưới phải
     let boxDen = document.getElementById("debug-theo-doi") || document.getElementById("box-theo-doi-du-lieu");
     if (!boxDen) {
         boxDen = document.createElement("div");
@@ -4034,65 +4033,73 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
         document.body.appendChild(boxDen);
     }
     
-    // Mặc định ban đầu luôn giấu kín (display: none), chỉ khi nhấn F8 mới phun màng CSS hiện hình lên
-    boxDen.style.cssText = "position: fixed; bottom: 20px; right: 20px; background: rgba(0,0,0,0.95); color: #00ff00; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 13px; z-index: 999999; width: 360px; max-height: 250px; overflow-y: auto; border: 2px solid #00ff00; box-shadow: 0 4px 20px rgba(0,0,0,0.5); line-height: 1.6; display: none;";
+    boxDen.style.cssText = "position: fixed; bottom: 20px; right: 20px; background: rgba(0,0,0,0.96); color: #00ff00; padding: 15px; border-radius: 10px; font-family: monospace; font-size: 13px; z-index: 9999999; width: 420px; max-width: 92vw; border: 2px solid #00ff00; box-shadow: 0 6px 25px rgba(0,0,0,0.6); display: none;";
 
-    // 3. MẠCH ĐIỀU KHIỂN CÔNG TẮC PHÍM F8 LẬT MẶT ĐỒ HỌA
+    // Hàm quét RAM lấy dãy Tựa Một Từ duy nhất
+    function baoDayTuaMotTuRaBox() {
+        let khoLoi = window.KHO_LOI_TONG || {};
+        if (Object.keys(khoLoi).length === 0) {
+            boxDen.innerHTML = `<div style="color: #ffcc00; font-weight: bold;">⏳ Đang nạp dữ liệu RAM... Bác đợi 1 giây rồi nhấn lại F8 nhé!</div>`;
+            return;
+        }
+
+        let tapHopCoDau = new Set();
+        for (let id in khoLoi) {
+            let noiDung = khoLoi[id] || "";
+            let tua = noiDung.includes('_') ? noiDung.split('_')[0] : noiDung.split('\n')[0];
+            tua = (tua || "").trim().replace(/^[.,!?;:()"'-]+|[.,!?;:()"'-]+$/g, "").trim();
+
+            if (tua && !/\s/.test(tua) && tua.toLowerCase() !== "zzz") {
+                tapHopCoDau.add(tua.toLowerCase().normalize("NFC"));
+            }
+        }
+
+        let mangKetQua = Array.from(tapHopCoDau).sort((a, b) => a.localeCompare(b, 'vi'));
+        let chuoiCode = `const TUA_MOT_TU = ${JSON.stringify(mangKetQua)};`;
+
+        boxDen.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #00ff00; padding-bottom: 8px; margin-bottom: 10px;">
+                <strong style="color: #fbbf24; font-size: 14px;">📦 MẢNG TỰA 1 TỪ CÓ DẤU (${mangKetQua.length} từ)</strong>
+                <button id="btnCopyTuaMotTu" style="background: #00ff00; color: #000; border: none; padding: 4px 12px; border-radius: 5px; font-weight: bold; cursor: pointer;">📋 Copy Dãy</button>
+            </div>
+            <textarea id="txtDayTuaMotTu" readonly style="width: 100%; height: 150px; background: #000; color: #00ffff; border: 1px solid #333; border-radius: 6px; padding: 8px; font-family: monospace; font-size: 12px; resize: none; outline: none;">${chuoiCode}</textarea>
+            <div style="color: #aaa; font-size: 11px; margin-top: 6px;">Bấm <b>Copy Dãy</b> rồi gửi lại cho em nhé!</div>
+        `;
+
+        const btnCopy = document.getElementById("btnCopyTuaMotTu");
+        const txtArea = document.getElementById("txtDayTuaMotTu");
+        if (btnCopy && txtArea) {
+            btnCopy.onclick = function() {
+                txtArea.select();
+                navigator.clipboard.writeText(txtArea.value);
+                btnCopy.textContent = "✅ Đã Copy!";
+                btnCopy.style.background = "#fbbf24";
+            };
+        }
+    }
+
+    // 3. MẠCH ĐIỀU KHIỂN CÔNG TẮC PHÍM F8
     window.addEventListener('keydown', (e) => {
         if (e.key === 'F8') {
             e.preventDefault();
+            e.stopImmediatePropagation();
             let theStyle = document.getElementById('style-cong-tac-box-den');
 
-            if (!theStyle) {
-                // Nhấn F8 lần 1: Bơm màng CSS cưỡng ép Hộp đen rực sáng phát quang
+            if (!theStyle && boxDen.style.display === "none") {
+                baoDayTuaMotTuRaBox();
                 let newStyle = document.createElement('style');
                 newStyle.id = 'style-cong-tac-box-den';
                 newStyle.innerHTML = `#debug-theo-doi { display: block !important; visibility: visible !important; opacity: 1 !important; }`;
                 document.head.appendChild(newStyle);
+                boxDen.style.setProperty("display", "block", "important");
             } else {
-                // Nhấn F8 lần 2: Giật sập màng CSS, thu hồi hộp đen tàng hình trở lại
-                theStyle.remove();
+                if (theStyle) theStyle.remove();
                 boxDen.style.setProperty("display", "none", "important");
             }
         }
-    });
-
-    // 4. BẪY CHỮ THEO DÕI THỜI GIAN THỰC ĐỂ PHUN THÔNG SỐ LÊN HỘP ĐEN
-    const oInputSacht = document.getElementById('searchInput');
-    if (oInputSacht) {
-        oInputSacht.addEventListener('input', function(e) {
-            let chuoiKhachGo = e.target.value;
-            let chuoiBocHeThong = typeof xuLyTuKhoaKhachGo === "function" ? xuLyTuKhoaKhachGo(chuoiKhachGo) : `|${chuoiKhachGo.toLowerCase()}|`;
-            
-            let mangMaRam = window.DANH_SACH_MA_TONG_GOC || [];
-            let chuoiPhimTatLoi = chuoiKhachGo.toLowerCase();
-            let soBaiTimThay = 0;
-
-            if (chuoiKhachGo.trim() !== "") {
-                let laChuoiSo = /^\d+$/.test(chuoiKhachGo.trim());
-                if (laChuoiSo) {
-                    soBaiTimThay = mangMaRam.some(d => d && d.includes(`@${parseInt(chuoiKhachGo.trim(), 10)}`)) ? 1 : 0;
-                } else {
-                    mangMaRam.forEach(dong => {
-                        if (dong && (dong.toLowerCase().includes(chuoiBocHeThong.toLowerCase()) || (chuoiPhimTatLoi.length >= 4 && dong.toLowerCase().includes(chuoiPhimTatLoi)))) {
-                            soBaiTimThay++;
-                        }
-                    });
-                }
-            }
-
-            // Ghi đè cập nhật ruột thông số sinh tử gọn gàng sạch sẽ
-            boxDen.innerHTML = `
-                <div style="color: #fbbf24; font-weight: bold; border-bottom: 1px solid #00ff00; padding-bottom: 5px; margin-bottom: 8px; font-size: 14px;">🔍 BẢNG TẦM SOÁT DỮ LIỆU</div>
-                <div>• Khách gõ: <span style="color: #ffffff; background: #333; padding: 1px 5px; border-radius: 3px;">${chuoiKhachGo || "Trống"}</span></div>
-                <div style="margin-top: 5px;">• Mã bọc hệ thống: <span style="color: #00ffff; font-weight: bold;">${chuoiBocHeThong || "Trống"}</span></div>
-                <div style="margin-top: 5px; border-top: 1px dashed rgba(0,255,0,0.3); padding-top: 5px;">
-                    • Kết quả quét RAM: <span style="color: ${soBaiTimThay > 0 ? '#00ff00' : '#ff4d4d'}; font-weight: bold; font-size: 14px;">${soBaiTimThay} bài</span>
-                </div>
-            `;
-        });
-    }
+    }, true);
 })();
+
 // =========================================================================
 // 🛡️ TẦNG 7 (T7): MODULE BAO CHÓT ĐỘC LẬP - TỰ ĐỘNG RESET BIẾN SAU KHI CHẠY
 // =========================================================================
@@ -4338,30 +4345,40 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
     }
 })();
 
-// === MODULE PC ĐỘC LẬP: SAU 1S GÁN CM = CHUỖI GÕ VÀ CHẠY LUỒNG MIC CÓ SẴN ===
+// === MODULE PC ĐỘC LẬP: PHÂN ĐỊNH GÕ TẮT & TIẾNG VIỆT QUA DÃY TỰA MỘT TỪ ===
 (function() {
     const laDiDong = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
                      (/Macintosh|Macintel/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
     if (laDiDong) return;
 
-    // 1. Sửa dòng 1 của bảng hướng dẫn riêng cho PC
+    // 1. Mảng 71 Tựa Một Từ có dấu nguyên xi lưu cứng 1 lần duy nhất
+    const TUA_MOT_TU = [
+        "a-đam-e-và","ab-ra-ham","abba","al-le-lu-ia","alpha-omega","anna","ấm","bartime","bê-lem","buông",
+        "cana-bêtania","cecilia","cha","da-kêu","dâng","đau","đợi","emmanuel","ephata","ephratha",
+        "exsultet","fatima","ga-li-lê","giê-ru-sa-lem","giê-su","giê-su-ma-ri-a-giu-se","giêrusalem","giu-se",
+        "halleluia","hêrôđê","hosanna","isaiah","khát","lặng","lửa","ma-ri-a","magnificat","maranatha",
+        "martino","mát-ta","mất","mây","mẹ","metanoia","mi-ca-e","micae","mong","mưa","nếu","nguyện",
+        "như","no-el","no-el-no-el","nợ","phan-xi-cô","phê-rô","rabbouni","sao","sống","ta-bor",
+        "ta-li-tha-kum","tantum","theo","thôi","tìm","tin","tô-ma","về","vọng","xin","yêu"
+    ];
+    const boDauChuan = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+    // 2. Sửa dòng 1 bảng hướng dẫn & tắt hộp cảnh báo gõ tắt trên PC
     const dong1HuongDan = document.querySelector('.instruction-box.khong-gian-huong-dan p:first-child');
     if (dong1HuongDan) {
         dong1HuongDan.innerHTML = '💡 Lưu ý: <span style="background: #fff; padding: 2px 6px; border: 1px solid #ddd; border-radius: 4px; font-weight: bold; color: #0068ff;">Gõ tựa hay nội dung bài, gõ tắt chữ cái đầu từ, gõ không/có dấu hoặc đọc vào MIC đều được.</span>';
     }
-
-    // 2. Tắt vĩnh viễn hộp cảnh báo "Xin gõ tắt chữ đầu từ" trên PC
     const hopCanhBaoPC = document.getElementById('canh-bao-go-tat');
     if (hopCanhBaoPC) hopCanhBaoPC.remove();
 
     const oNhapPC = document.getElementById('searchInput');
-
     const nutTronPC = document.getElementById('actionCircle');
     if (!oNhapPC) return;
 
     let chuoiPhimThoPC = "";
     let boDem1GiayPC = null;
 
+    // Hàm dịch thử kiểu gõ VNI/Telex khi tắt bộ gõ ngoài
     function dichVniTelexSangTiengViet(str) {
         if (!str) return "";
         let s = str.toLowerCase().normalize("NFC");
@@ -4380,27 +4397,28 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
 
         return s.split(/\s+/).map(tu => {
             let kqTu = tu;
-            let mVni = kqTu.match(/^([a-zđăâêôơư]+)([1-5])([a-z]*)$/);
-            if (mVni) {
-                let than = mVni.at(1) + mVni.at(3);
-                let idx = parseInt(mVni.at(2), 10) - 1;
-                for (let na in bangDau) {
-                    if (than.includes(na)) { kqTu = than.replace(na, bangDau[na].at(idx)); break; }
-                }
-            }
-            let mTx = kqTu.match(/^([a-zđăâêôơư]{2,})([sfrxj])$/);
-            if (mTx) {
-                let than = mTx.at(1);
-                let mapTx = { 's': 0, 'f': 1, 'r': 2, 'x': 3, 'j': 4 };
-                let idx = mapTx[mTx.at(2)];
-                for (let na in bangDau) {
-                    if (than.includes(na)) { kqTu = than.replace(na, bangDau[na].at(idx)); break; }
-                }
-            }
+          let mVni = kqTu.match(/^([a-zđăâêôơư]+)([1-5])([a-z]*)$/);
+          if (mVni) {
+              let than = mVni[1] + mVni[3];
+              let idx = parseInt(mVni[2], 10) - 1;
+              for (let na in bangDau) {
+                  if (than.includes(na)) { kqTu = than.replace(na, bangDau[na][idx]); break; }
+              }
+          }
+          let mTx = kqTu.match(/^([a-zđăâêôơư]{2,})([sfrxj])$/);
+          if (mTx) {
+              let than = mTx[1];
+              let mapTx = { 's': 0, 'f': 1, 'r': 2, 'x': 3, 'j': 4 };
+              let idx = mapTx[mTx[2]];
+              for (let na in bangDau) {
+                  if (than.includes(na)) { kqTu = than.replace(na, bangDau[na][idx]); break; }
+              }
+          }
             return kqTu;
         }).join(" ");
     }
 
+    // Hàm gọi luồng MIC có sẵn
     function thucThiQuyTrinhMicCoSan(CM) {
         if (!CM || !CM.trim()) return;
 
@@ -4432,7 +4450,6 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
         if (typeof thucHienTimKiemThanhCa === "function") {
             thucHienTimKiemThanhCa(chuoiPhimTatHoa);
         }
-
         if (window.DANH_SACH_MA_TONG_GOC && window.KHO_LOI_TONG) {
             let mangBaiHatHienTai = [];
             let chuoiBocGoc = `|${chuoiPhimTatHoa.toLowerCase()}|`;
@@ -4444,28 +4461,28 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
                     ? dongTho.includes(chuoiBocGoc)
                     : (dongTho.includes(chuoiBocGoc) || (window.dangTimTrongNoiDung && dongTho.includes(tuKhoaLoiTho)));
 
-                if (thoaMan) {
-                    let matchId = dongTho.match(/@(\d+)/);
-                    if (matchId && matchId.at(1)) {
-                        let idSoStr = matchId.at(1).trim();
-                        let doanTho = window.KHO_LOI_TONG[idSoStr] || "";
-                        if (doanTho) {
-                            let tua = "", tg = "Chưa rõ", loi = "";
-                            if (doanTho.includes('_')) {
-                                let p = doanTho.split('_');
-                                tua = (p.at(0) || "").trim();
-                                let c = p.slice(1).join('_').split('\n');
-                                tg = (c.at(0) || "Chưa rõ").trim();
-                                loi = c.slice(1).join('\n').trim();
-                            } else {
-                                let c = doanTho.split('\n');
-                                tua = (c.at(0) || "Chưa rõ").trim();
-                                loi = c.slice(1).join('\n').trim();
-                            }
-                            mangBaiHatHienTai.push({ id: idSoStr, tuaBai: tua, tacGia: tg, loiBaiHat: loi });
-                        }
-                    }
-                }
+              if (thoaMan) {
+                  let matchId = dongTho.match(/@(\d+)/);
+                  if (matchId && matchId[1]) {
+                      let idSoStr = matchId[1].trim();
+                      let doanTho = window.KHO_LOI_TONG[idSoStr] || "";
+                      if (doanTho) {
+                          let tua = "", tg = "Chưa rõ", loi = "";
+                          if (doanTho.includes('_')) {
+                              let p = doanTho.split('_');
+                              tua = (p[0] || "").trim();
+                              let c = p.slice(1).join('_').split('\n');
+                              tg = (c[0] || "Chưa rõ").trim();
+                              loi = c.slice(1).join('\n').trim();
+                          } else {
+                              let c = doanTho.split('\n');
+                              tua = (c[0] || "Chưa rõ").trim();
+                              loi = c.slice(1).join('\n').trim();
+                          }
+                          mangBaiHatHienTai.push({ id: idSoStr, tuaBai: tua, tacGia: tg, loiBaiHat: loi });
+                      }
+                  }
+              }
             });
 
             if (typeof hamLocTuDauTienMic === "function" && typeof hienThiDanhSachSidebar === "function") {
@@ -4486,6 +4503,20 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
             }
         }
     }
+
+    // Hàm giao chuỗi cho luồng Gõ tắt cũ và buông
+    function giaoChoGoTatCuVaBuong(chuoiGoTat) {
+        let maTat = chuoiGoTat.normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[đĐ]/g, "D")
+            .replace(/[^A-Z0-9]/gi, "")
+            .toUpperCase();
+        oNhapPC.value = maTat;
+        if (typeof thucHienTimKiemThanhCa === "function") {
+            thucHienTimKiemThanhCa(maTat);
+        }
+    }
+
     oNhapPC.addEventListener('keydown', function(e) {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === 'Backspace') { chuoiPhimThoPC = chuoiPhimThoPC.slice(0, -1); return; }
@@ -4543,28 +4574,30 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
 
             let coBlank = oNhapPC.value.includes(" ");
 
-            if (!coBlank) {
-                let coDau = chuoiTrim.normalize("NFD").replace(/[\u0300-\u036f]/g, "") !== chuoiTrim || /[đĐ]/.test(chuoiTrim);
-                let laSo = /^\d+$/.test(chuoiTrim);
-                if (laSo || !coDau) {
-                    let maTat = (chuoiPhimThoPC && chuoiPhimThoPC.replace(/\s/g, "").length >= chuoiTrim.length)
-                        ? chuoiPhimThoPC.replace(/\s/g, "").toUpperCase()
-                        : chuoiTrim.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "D").replace(/[^A-Z0-9]/g, "");
-
-                    let coBaiTat = laSo || (window.DANH_SACH_MA_TONG_GOC || []).some(d => d && d.toLowerCase().includes(`|${maTat.toLowerCase()}|`));
-                    if (coBaiTat) {
-                        oNhapPC.value = maTat;
-                        if (typeof thucHienTimKiemThanhCa === "function") thucHienTimKiemThanhCa(maTat);
-                        return;
-                    }
-                }
+            // 1. Có khoảng trắng -> Giao thẳng cho Chuỗi MIC
+            if (coBlank) {
+                let CM = dichVniTelexSangTiengViet(chuoiTrim);
+                thucThiQuyTrinhMicCoSan(CM);
+                return;
             }
 
-            let CM = dichVniTelexSangTiengViet(chuoiTrim);
-            thucThiQuyTrinhMicCoSan(CM);
+            // 2. Không có khoảng trắng -> Dịch thử VNI/Telex, bỏ dấu so với TUA_MOT_TU, trúng thì lấy bản có dấu giao MIC
+            let tuSauDich = dichVniTelexSangTiengViet(chuoiTrim);
+            let tuKhongDau = boDauChuan(tuSauDich);
+            let tuCoDauGoc = TUA_MOT_TU.find(item => boDauChuan(item) === tuKhongDau);
+
+            if (tuCoDauGoc) {
+                // Trúng -> Giao từ có dấu nguyên xi (VD: "mưa", "giê-su", "no-el") cho Chuỗi MIC
+                thucThiQuyTrinhMicCoSan(tuCoDauGoc);
+            } else {
+                // Còn lại -> Giao cho hàm Gõ tắt cũ và buông
+                let phimTho = (chuoiPhimThoPC && chuoiPhimThoPC.trim()) ? chuoiPhimThoPC.trim() : chuoiTrim;
+                giaoChoGoTatCuVaBuong(phimTho);
+            }
         }, 1000);
     }, true);
 })();
+
 </script>
 
 </html>
