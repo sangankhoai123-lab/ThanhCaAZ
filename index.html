@@ -4179,6 +4179,164 @@ function thucHienPhanTangLoc6(danhSachGoc, chuoiGocMic) {
     }
 })();
 
+// =========================================================================
+// 🛡️ TẦNG 8 (T8): MODULE ĐỘC LẬP - CHỐNG CHÁY LÂY KHI ĐÃ KHỚP TỰA CHUẨN
+// =========================================================================
+(function() {
+    function khuDauT8(str) {
+        if (!str) return "";
+        return String(str)
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[đĐ]/g, "d")
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function giuDauT8(str) {
+        if (!str) return "";
+        return String(str)
+            .toLowerCase()
+            .normalize("NFC")
+            .replace(/[.,!?;:()"'-]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    window.chuoiMicChoT8 = "";
+    const hamLocGoc = window.hamLocTuDauTienMic;
+    if (typeof hamLocGoc === "function") {
+        window.hamLocTuDauTienMic = function(danhSachGoc, chuoiGocMic) {
+            if (chuoiGocMic && chuoiGocMic.trim() !== "") {
+                window.chuoiMicChoT8 = chuoiGocMic;
+            }
+            return hamLocGoc.apply(this, arguments);
+        };
+    }
+
+    const oNhap = document.getElementById('searchInput');
+    if (oNhap) {
+        oNhap.addEventListener('keydown', (e) => {
+            if (!e.ctrlKey && !e.metaKey) {
+                window.chuoiMicChoT8 = "";
+            }
+        });
+        oNhap.addEventListener('paste', (e) => {
+            let textDan = (e.clipboardData || window.clipboardData).getData('text') || "";
+            if (textDan.trim() !== "") {
+                window.chuoiMicChoT8 = textDan.trim();
+            }
+        }, true);
+    }
+    const nutX = document.getElementById('actionCircle');
+    if (nutX) nutX.addEventListener('click', () => { window.chuoiMicChoT8 = ""; }, true);
+
+    const hamHienThiGoc = window.hienThiDanhSachSidebar;
+    let dangChayT8 = false;
+    let timerT8 = null;
+
+    if (typeof hamHienThiGoc === "function") {
+        window.hienThiDanhSachSidebar = function(danhSach) {
+            hamHienThiGoc.apply(this, arguments);
+
+            if (dangChayT8) {
+                dangChayT8 = false;
+                return;
+            }
+
+            if (!window.chuoiMicChoT8) return;
+
+            if (timerT8) clearTimeout(timerT8);
+            timerT8 = setTimeout(() => {
+                let chuoiMic = window.chuoiMicChoT8;
+                window.chuoiMicChoT8 = "";
+
+                if (!chuoiMic) return;
+
+                let cauMicKhongDau = khuDauT8(chuoiMic);
+                let cauMicCoDau = giuDauT8(chuoiMic);
+                let mangTuMic = cauMicKhongDau.split(" ").filter(t => t.trim() !== "");
+                let soTuMic = mangTuMic.length;
+                let maVietTat = mangTuMic.map(t => t.charAt(0)).join("");
+
+                if (soTuMic > 0 && soTuMic <= 10 && !/^\d+$/.test(maVietTat)) {
+                    // KIỂM TRA CHỐNG CHÁY LÂY:
+                    // Lấy các bài bình thường (bỏ qua bài zzz) đang hiện trên list
+                    let cacBaiThuong = Array.isArray(danhSach) ? danhSach.filter(b => b && khuDauT8(b.tuaBai) !== "zzz") : [];
+                    
+                    // Nếu list đang có bài VÀ TẤT CẢ các bài đó đều đã khớp Tựa với CM (ví dụ: "Chúa không lầm")
+                    // => T1-T6 đã làm chuẩn rồi, T8 DỪNG NGAY LẬP TỨC, không quét vào lời gây cháy lây!
+                    let daLocChuanTua = cacBaiThuong.length > 0 && cacBaiThuong.every(bai => {
+                        let tuaKhongDau = khuDauT8(bai.tuaBai);
+                        return tuaKhongDau.includes(cauMicKhongDau) || cauMicKhongDau.includes(tuaKhongDau);
+                    });
+
+                    if (daLocChuanTua) {
+                        return; // Đứng im bảo vệ kết quả của "Chúa không lầm"
+                    }
+
+                    // Chỉ chạy T8 khi list bị rỗng HOẶC bị lẫn bài rác không khớp Tựa (như "Con dâng lên tôn nhan")
+                    let mangMaRam = window.DANH_SACH_MA_TONG_GOC || [];
+                    let khoLoi = window.KHO_LOI_TONG || {};
+                    let ketQuaT8 = [];
+                    let idDaQuet = new Set();
+
+                    mangMaRam.forEach(dong => {
+                        if (!dong) return;
+                        let dongTho = dong.trim().toLowerCase();
+                        if (dongTho.includes(maVietTat)) {
+                            let matchId = dongTho.match(/@(\d+)/);
+                            let idSo = matchId ? matchId.pop().trim() : "";
+                            if (idSo && !idDaQuet.has(idSo)) {
+                                idDaQuet.add(idSo);
+                                let noiDungTho = khoLoi[idSo] || "";
+                                if (noiDungTho) {
+                                    let tuaBai = "", tacGia = "Chưa rõ", loiBaiHat = "";
+                                    if (noiDungTho.includes('_')) {
+                                        let phanTach = noiDungTho.split('_');
+                                        tuaBai = (phanTach.shift() || "").trim();
+                                        let cacDong = phanTach.join('_').split('\n');
+                                        tacGia = (cacDong.shift() || "Chưa rõ").trim();
+                                        loiBaiHat = cacDong.join('\n').trim();
+                                    } else {
+                                        let cacDong = noiDungTho.split('\n');
+                                        tuaBai = (cacDong.shift() || "Chưa rõ").trim();
+                                        loiBaiHat = cacDong.join('\n').trim();
+                                    }
+
+                                    let tuaCoDau = giuDauT8(tuaBai);
+                                    let tuaKhongDau = khuDauT8(tuaBai);
+                                    let loiCoDau = giuDauT8(loiBaiHat);
+                                    let loiKhongDau = khuDauT8(loiBaiHat);
+
+                                    let khopTua = tuaCoDau.includes(cauMicCoDau) || tuaKhongDau.includes(cauMicKhongDau);
+                                    let khopLoi = loiCoDau.includes(cauMicCoDau) || loiKhongDau.includes(cauMicKhongDau);
+
+                                    if (khopTua || khopLoi) {
+                                        ketQuaT8.push({
+                                            id: idSo,
+                                            tuaBai: tuaBai,
+                                            tacGia: tacGia,
+                                            loiBaiHat: loiBaiHat
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    if (ketQuaT8.length > 0) {
+                        dangChayT8 = true;
+                        window.hienThiDanhSachSidebar(ketQuaT8);
+                    }
+                }
+            }, 220);
+        };
+    }
+})();
+
 
 </script>
 
